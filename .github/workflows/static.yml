@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VÒNG QUAY TỬ THẦN LỚP 11.3</title>
+    <style>
+        /* --- CSS VARIABLES & THEME --- */
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --bg-color: #f8fafc;
+            --surface: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --danger: #ef4444;
+            --success: #22c55e;
+            --radius: 12px;
+            --header-height: 60px;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --surface: #1e293b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.5);
+        }
+
+        /* --- RESET & BASE --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* --- LAYOUT --- */
+        header {
+            height: var(--header-height);
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 10;
+        }
+        .brand { font-weight: 800; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+        .brand svg { width: 24px; height: 24px; fill: var(--primary); }
+        
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* 2 Columns Layout */
+        .wheel-container {
+            flex: 2;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, var(--surface) 0%, var(--bg-color) 100%);
+            overflow: hidden; /* Cho phép mũi tên lấn ra ngoài xíu nếu cần */
+            padding: 10px;
+        }
+        .controls-container {
+            flex: 1;
+            min-width: 350px;
+            max-width: 450px;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            z-index: 5;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            main { flex-direction: column; overflow-y: auto; }
+            .wheel-container { min-height: 400px; flex: none; }
+            .controls-container { border-left: none; border-top: 1px solid var(--border); max-width: 100%; height: auto; }
+        }
+
+        /* --- WHEEL UI --- */
+        /* Tăng kích thước hiển thị của canvas lên 98% */
+        #wheelCanvas { 
+            max-width: 98%; 
+            max-height: 98%; 
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.2)); 
+        }
+        
+        /* POINTER - RIGHT SIDE */
+        .pointer {
+            position: absolute;
+            top: 50%; 
+            right: -10px; /* Đẩy sát vào mép phải canvas */
+            transform: translateY(-50%);
+            width: 60px; height: 60px; /* To hơn chút */
+            z-index: 2;
+            filter: drop-shadow(-2px 2px 4px rgba(0,0,0,0.4));
+        }
+        
+        /* Center button inside wheel */
+        .spin-btn-center {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            background: var(--surface); /* Màu nền trắng/đen theo theme */
+            border: 4px solid var(--primary);
+            color: var(--primary);
+            font-weight: 900;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            z-index: 3;
+            transition: transform 0.1s, background 0.2s;
+        }
+        .spin-btn-center:hover { transform: translate(-50%, -50%) scale(1.05); background: var(--primary); color: #fff; }
+        .spin-btn-center:active { transform: translate(-50%, -50%) scale(0.95); }
+        .spin-btn-center:disabled { background: var(--text-muted); border-color: var(--text-muted); color: #fff; cursor: not-allowed; }
+
+        /* --- CONTROLS UI --- */
+        .tabs { display: flex; border-bottom: 1px solid var(--border); }
+        .tab-btn {
+            flex: 1; padding: 15px; background: none; border: none;
+            cursor: pointer; font-weight: 600; color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+        
+        .tab-content { flex: 1; overflow-y: auto; padding: 20px; display: none; }
+        .tab-content.active { display: block; }
+
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-size: 0.9rem; font-weight: 500; }
+        textarea, input, select {
+            width: 100%; padding: 10px; border: 1px solid var(--border);
+            border-radius: 6px; background: var(--bg-color); color: var(--text-main);
+            font-family: inherit;
+        }
+        textarea { resize: vertical; min-height: 150px; font-family: monospace; }
+        
+        .btn {
+            padding: 8px 16px; border: none; border-radius: 6px;
+            cursor: pointer; font-weight: 500; transition: 0.2s;
+            display: inline-flex; align-items: center; gap: 5px;
+            justify-content: center;
+        }
+        .btn-primary { background: var(--primary); color: white; width: 100%; margin-top: 10px; padding: 12px; font-size: 1.1rem; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-outline { border: 1px solid var(--border); background: transparent; color: var(--text-main); }
+        .btn-outline:hover { background: var(--border); }
+        .btn-sm { font-size: 0.8rem; padding: 4px 8px; }
+        .btn-danger { background: var(--danger); color: white; }
+
+        .toolbar { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        .stats-bar { height: 200px; width: 100%; margin-top: 20px; }
+
+        /* --- MODAL --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 100;
+            display: none; justify-content: center; align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.open { display: flex; animation: fadeIn 0.2s; }
+        .modal {
+            background: var(--surface); padding: 30px; border-radius: 16px;
+            max-width: 500px; width: 90%; text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+            transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .modal-overlay.open .modal { transform: scale(1); }
+        .winner-text { font-size: 2.5rem; font-weight: 800; color: var(--primary); margin: 20px 0; word-break: break-word;}
+        .modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+
+        /* --- TOAST --- */
+        .toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+        .toast {
+            background: #333; color: #fff; padding: 10px 20px; border-radius: 30px;
+            font-size: 0.9rem; animation: slideUp 0.3s ease-out; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* --- UTILS --- */
+        .hidden { display: none !important; }
+        .flex-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        #canvasConfetti { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 99; width: 100%; height: 100%; }
+        
+        /* List Item Styling */
+        .item-list { max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+        .list-row {
+            display: flex; align-items: center; padding: 8px; border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+        .list-row:last-child { border-bottom: none; }
+        .list-row input { border: none; background: transparent; padding: 0; margin: 0 5px; flex: 1; }
+        .list-row .weight-badge {
+            background: var(--border); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvasConfetti"></div>
+
+<header>
+    <div class="brand">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+        <span>VÒNG QUAY TỬ THẦN LỚP 11.3</span>
+    </div>
+    <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline btn-sm" id="themeToggle" title="Toggle Dark Mode">🌙</button>
+        <button class="btn btn-outline btn-sm" id="soundToggle" title="Mute/Unmute">🔊</button>
+    </div>
+</header>
+
+<main>
+    <section class="wheel-container">
+        <canvas id="wheelCanvas" width="800" height="800"></canvas>
+        <svg class="pointer" viewBox="0 0 50 50">
+            <path d="M0 20 L50 0 L50 50 Z" fill="#22c55e" stroke="#16a34a" stroke-width="2"/>
+            <path d="M0 20 L50 50 L50 40 Z" fill="#15803d" opacity="0.3"/> </svg>
+        <button id="spinBtnCenter" class="spin-btn-center">QUAY</button>
+    </section>
+
+    <section class="controls-container">
+        <div class="tabs">
+            <button class="tab-btn active" data-target="tab-items">Danh Sách</button>
+            <button class="tab-btn" data-target="tab-settings">Cài Đặt</button>
+            <button class="tab-btn" data-target="tab-history">Lịch Sử</button>
+        </div>
+
+        <div id="tab-items" class="tab-content active">
+            <div class="toolbar">
+                <button class="btn btn-outline btn-sm" id="btnShuffle">🔀 Trộn</button>
+                <button class="btn btn-outline btn-sm" id="btnSort">AZ Sắp xếp</button>
+                <button class="btn btn-outline btn-sm" id="btnClear">🗑 Xóa hết</button>
+                <select id="groupFilter" class="btn btn-outline btn-sm" style="width: auto;">
+                    <option value="all">Tất cả nhóm</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <textarea id="itemsInput" placeholder="Nhập tên mỗi dòng...&#10;Ví dụ:&#10;Tên A&#10;Tên B|3 (Trọng số 3)&#10;Tên C|1|Nhóm 1"></textarea>
+            </div>
+            
+            <div class="flex-row">
+                <span style="font-size:0.8rem; color:var(--text-muted)">Tổng: <b id="totalItems">0</b> mục</span>
+                <button class="btn btn-outline btn-sm" id="btnUpdateFromText">Cập nhật</button>
+            </div>
+
+            <div class="input-group">
+                 <label>Tìm kiếm nhanh</label>
+                 <input type="text" id="searchItem" placeholder="Gõ để lọc...">
+            </div>
+
+            <div id="visualList" class="item-list"></div>
+        </div>
+
+        <div id="tab-settings" class="tab-content">
+            <div class="input-group">
+                <label>Thời gian quay (giây)</label>
+                <input type="range" id="spinDuration" min="1" max="15" value="5">
+                <span id="spinDurationVal">5s</span>
+            </div>
+            
+            <div class="input-group">
+                <label>Số người chọn (Multi-spin)</label>
+                <input type="number" id="multiSpinCount" min="1" value="1">
+            </div>
+
+            <div class="input-group">
+                <label>Seed (Để tái lập kết quả)</label>
+                <div style="display:flex; gap:5px;">
+                    <input type="text" id="rngSeed" placeholder="Để trống = Random">
+                    <button class="btn btn-outline btn-sm" id="btnRandomSeed">🎲</button>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Giao diện</label>
+                <div class="flex-row">
+                    <span>Màu sắc</span>
+                    <button class="btn btn-outline btn-sm" id="btnRandomColors">Đổi màu</button>
+                </div>
+                <label style="display:flex; align-items:center; gap:10px; margin-top:5px;">
+                    <input type="checkbox" id="chkReduceMotion"> Giảm chuyển động
+                </label>
+            </div>
+
+            <hr style="border:0; border-top:1px solid var(--border); margin: 15px 0;">
+
+            <div class="toolbar">
+                <button class="btn btn-outline btn-sm" id="btnExportJSON">⬇ Export JSON</button>
+                <button class="btn btn-outline btn-sm" onclick="document.getElementById('fileImport').click()">⬆ Import</button>
+                <input type="file" id="fileImport" accept=".json,.txt,.csv" style="display:none">
+            </div>
+        </div>
+
+        <div id="tab-history" class="tab-content">
+            <div class="flex-row">
+                <h3>Lịch sử quay</h3>
+                <button class="btn btn-outline btn-sm btn-danger" id="btnClearHistory">Xóa</button>
+            </div>
+            <ul id="historyList" style="list-style:none; max-height: 200px; overflow-y:auto; font-size:0.9rem;"></ul>
+            <button class="btn btn-outline btn-sm" style="margin-top:10px;" id="btnExportHistory">⬇ Tải CSV</button>
+
+            <h3 style="margin-top:20px;">Thống kê top trúng</h3>
+            <div id="statsChartContainer"></div>
+        </div>
+    </section>
+</main>
+
+<div class="modal-overlay" id="resultModal">
+    <div class="modal">
+        <h2>🎉 Kết quả 🎉</h2>
+        <div class="winner-text" id="winnerText">TÊN NGƯỜI THẮNG</div>
+        <p style="color:var(--text-muted)" id="winnerSubtitle"></p>
+        
+        <div class="modal-actions">
+            <button class="btn btn-outline" id="btnCloseModal">Đóng</button>
+            <button class="btn btn-danger" id="btnRemoveWinner">Xóa người này</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastArea"></div>
+
+<script>
+/**
+ * ARCHITECTURE
+ * 1. Utils: Helper functions (RNG, Colors, Debounce)
+ * 2. Storage: LocalStorage wrapper
+ * 3. SoundEngine: Web Audio API (IMPROVED)
+ * 4. WheelState: Data management
+ * 5. WheelRenderer: Canvas drawing
+ * 6. WheelEngine: Physics & Animation
+ * 7. UIController: DOM events & binding
+ */
+
+/* --- 1. UTILS --- */
+const Utils = {
+    seededRandom(seed) {
+        return function() {
+            var t = seed += 0x6D2B79F5;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+    },
+    cyrb128(str) {
+        let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+        for (let i = 0, k; i < str.length; i++) {
+            k = str.charCodeAt(i);
+            h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+            h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+            h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+            h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+        }
+        h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+        h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+        h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+        h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+        return (h1^h2^h3^h4) >>> 0;
+    },
+    generateColors(count) {
+        const colors = [];
+        for(let i=0; i<count; i++) {
+            const hue = Math.floor(i * (360 / count)); 
+            colors.push(`hsl(${hue}, 70%, 60%)`);
+        }
+        return colors;
+    },
+    debounce(func, wait) {
+        let timeout;
+        return function(...args) {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => func.apply(this, args), wait);
+        };
+    },
+    escapeHtml(str) {
+        return str.replace(/[&<>"']/g, function(m) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}[m];
+        });
+    },
+    weightedRandom(items, rngFunc) {
+        const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+        let random = rngFunc() * totalWeight;
+        for (const item of items) {
+            if (random < item.weight) return item;
+            random -= item.weight;
+        }
+        return items[items.length - 1];
+    }
+};
+
+/* --- 2. STORAGE --- */
+const Storage = {
+    save(key, data) {
+        try { localStorage.setItem(key, JSON.stringify(data)); } catch(e) { console.error("Save failed", e); }
+    },
+    get(key, defaultVal) {
+        try {
+            const val = localStorage.getItem(key);
+            return val ? JSON.parse(val) : defaultVal;
+        } catch(e) { return defaultVal; }
+    }
+};
+
+/* --- 3. SOUND ENGINE (UPGRADED) --- */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+    
+    // EFFECT: Mechanical Click (Woodblock style)
+    playTick() {
+        if (!this.enabled || !this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        // Use Sine wave for cleaner, non-electronic sound
+        osc.type = 'sine';
+        
+        // Pitch Drop: Start High (800Hz) -> Drop Low (200Hz) very fast
+        // This simulates the "thud" of a plastic flapper hitting a peg
+        osc.frequency.setValueAtTime(800, t);
+        osc.frequency.exponentialRampToValueAtTime(200, t + 0.05);
+        
+        // Volume: Short and snappy
+        gain.gain.setValueAtTime(0.5, t);
+        gain.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+        
+        osc.start(t);
+        osc.stop(t + 0.06);
+    }
+
+    // EFFECT: Victory Chord (C Major Arpeggio - Bright)
+    playWin() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        
+        // Notes: C4, E4, G4, C5, E5, G5 (Bright Victory)
+        const freqs = [523.25, 659.25, 783.99, 1046.50]; 
+        
+        freqs.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            
+            osc.type = 'triangle'; // Triangle is pleasant but bright
+            osc.frequency.value = freq;
+            
+            // Staggered start (strumming effect)
+            const start = now + (i * 0.05);
+            
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(0.2, start + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 1.5); // Long sustain
+            
+            osc.start(start);
+            osc.stop(start + 1.5);
+        });
+    }
+}
+
+/* --- 4. STATE --- */
+const State = {
+    items: [], 
+    history: [],
+    settings: {
+        duration: 5,
+        seed: '',
+        darkMode: false,
+        sound: true,
+        colors: [],
+        multiSpin: 1,
+        reduceMotion: false
+    },
+    
+    // DEFAULT CLASS LIST
+    defaultListText: `Lê Thị Thúy An
+Trầm Quốc Anh
+Trần Khánh Duy
+Nguyễn Quốc Đài
+Kim Lý Minh Đăng
+Dương Hà Đông
+Kiên Hoàn Hảo
+Võ Thị Kim Hiền
+Lâm Minh Huy
+Lâm Thị Như Huỳnh
+Dương Gia Hưng
+Kim Minh Hưng
+Phạm Lê Trường Khánh
+Ngô Phú Lộc
+Ông Đại Lợi
+Lý Ngọc Mới
+Lâm Kim Ngọc
+Thạch Thị Hồng Ngọc
+Trầm Thị Hồng Ngọc
+Nguyễn Trọng Nguyễn
+Quách Thế Nhật
+Trần Thị Yến Nhi
+Lê Minh Nhựt
+Quách Gia Phúc
+Phan Thị Thể Phụng
+Trương Gia Qui
+Nguyễn Việt Tân
+Nguyễn Thị Hồng Bảo Thi
+Dương Minh Thuận
+Thạch Thị Thanh Thúy
+Nguyễn Lâm Bảo Thy
+Trầm Tiên Tiến
+Nguyễn Minh Tới
+Trương Thị Huyền Trân
+Trần Thái Tuấn
+Cô Quân Tường
+Nguyễn Tường Vy`,
+
+    load() {
+        const defaultItems = this.parseInput(this.defaultListText);
+        this.items = Storage.get('lw_items', defaultItems);
+        if(this.items.length === 0) this.items = defaultItems; 
+
+        this.history = Storage.get('lw_history', []);
+        const savedSettings = Storage.get('lw_settings', {});
+        this.settings = { ...this.settings, ...savedSettings };
+    },
+    saveAll() {
+        Storage.save('lw_items', this.items);
+        Storage.save('lw_history', this.history);
+        Storage.save('lw_settings', this.settings);
+    },
+    
+    parseInput(text) {
+        const lines = text.split(/\n/);
+        const newItems = [];
+        lines.forEach((line, idx) => {
+            const content = line.trim();
+            if (!content) return;
+            const parts = content.split('|');
+            const name = parts[0].trim();
+            const weight = parseFloat(parts[1]) || 1;
+            const group = parts[2] ? parts[2].trim() : '';
+            if (name) {
+                newItems.push({
+                    id: Date.now() + idx,
+                    text: name,
+                    weight: weight,
+                    group: group,
+                    count: 0
+                });
+            }
+        });
+        return newItems;
+    },
+    itemsToText() {
+        return this.items.map(i => {
+            let s = i.text;
+            if (i.weight !== 1 || i.group) s += `|${i.weight}`;
+            if (i.group) s += `|${i.group}`;
+            return s;
+        }).join('\n');
+    }
+};
+
+/* --- 5. RENDERER --- */
+class WheelRenderer {
+    constructor(canvasId) {
+        this.canvas = document.getElementById(canvasId);
+        this.ctx = this.canvas.getContext('2d');
+        this.canvas.width = 800; // High resolution
+        this.canvas.height = 800;
+        this.centerX = 400;
+        this.centerY = 400;
+        this.radius = 390; // MAXIMIZED RADIUS (Almost 400)
+    }
+
+    draw(items, currentAngle, activeColors) {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        if (items.length === 0) {
+            this.drawEmpty();
+            return;
+        }
+
+        const totalWeight = items.reduce((a, b) => a + b.weight, 0);
+        let startAngle = currentAngle;
+
+        items.forEach((item, index) => {
+            const sliceAngle = (item.weight / totalWeight) * 2 * Math.PI;
+            const endAngle = startAngle + sliceAngle;
+
+            // Draw Slice
+            ctx.beginPath();
+            ctx.moveTo(this.centerX, this.centerY);
+            ctx.arc(this.centerX, this.centerY, this.radius, startAngle, endAngle);
+            ctx.closePath();
+            
+            // Color
+            ctx.fillStyle = activeColors[index % activeColors.length];
+            ctx.fill();
+            
+            // Border
+            ctx.strokeStyle = document.documentElement.getAttribute('data-theme') === 'dark' ? '#1e293b' : '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Text
+            this.drawText(item.text, startAngle, endAngle, sliceAngle);
+
+            startAngle = endAngle;
+        });
+
+        // Draw Center Hole (Donut style) like the reference image
+        // This separates the slices from the center button, looks cleaner
+        ctx.beginPath();
+        ctx.arc(this.centerX, this.centerY, 100, 0, 2 * Math.PI);
+        ctx.fillStyle = document.documentElement.getAttribute('data-theme') === 'dark' ? '#1e293b' : '#ffffff';
+        ctx.fill();
+    }
+
+    drawText(text, start, end, angleSize) {
+        if (angleSize < 0.05) return; 
+
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.translate(this.centerX, this.centerY);
+        ctx.rotate(start + angleSize / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#fff"; 
+        ctx.font = "bold 24px Arial";
+        
+        // Dynamic Font Size
+        if (angleSize < 0.2) ctx.font = "bold 16px Arial";
+        if (angleSize < 0.1) ctx.font = "bold 12px Arial";
+        
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 4;
+        
+        // Draw text closer to the edge
+        ctx.fillText(text, this.radius - 20, 6);
+        ctx.restore();
+    }
+
+    drawEmpty() {
+        const ctx = this.ctx;
+        ctx.beginPath();
+        ctx.arc(this.centerX, this.centerY, this.radius, 0, 2 * Math.PI);
+        ctx.fillStyle = "#ccc";
+        ctx.fill();
+        ctx.fillStyle = "#666";
+        ctx.font = "30px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("Hãy thêm mục để quay!", this.centerX, this.centerY);
+    }
+}
+
+/* --- 6. ENGINE (PHYSICS) --- */
+class WheelEngine {
+    constructor(renderer, soundEngine) {
+        this.renderer = renderer;
+        this.sound = soundEngine;
+        this.angle = 0;
+        this.isSpinning = false;
+        this.onFinish = null;
+    }
+
+    spin(duration, targetItemIndex, items) {
+        if (this.isSpinning) return;
+        this.isSpinning = true;
+        this.sound.init(); 
+
+        // 1. Calculate center angle of target slice
+        const totalWeight = items.reduce((a, b) => a + b.weight, 0);
+        let weightBefore = 0;
+        for (let i = 0; i < targetItemIndex; i++) weightBefore += items[i].weight;
+        
+        const itemArc = (items[targetItemIndex].weight / totalWeight) * 2 * Math.PI;
+        const targetSliceCenter = (weightBefore / totalWeight) * 2 * Math.PI + (itemArc / 2);
+
+        // 2. Calculate Angle to rotate
+        const currentAngle = this.angle;
+        // Normalize current angle to 0-2PI
+        const currentAngleMod = currentAngle % (2 * Math.PI); 
+        
+        // Target Destination: Wheel needs to rotate so Slice Center aligns with Pointer (0 rad)
+        // Since we rotate CW, we need (Angle + SliceCenter) % 2PI == 0.
+        // Therefore, we rotate by (2PI - SliceCenter).
+        const targetAngle = (2 * Math.PI - targetSliceCenter);
+
+        // Calculate distance to travel from currentMod to targetAngle (always positive/CW)
+        let distance = targetAngle - currentAngleMod;
+        if (distance < 0) distance += 2 * Math.PI;
+
+        // 3. Add Full Integers Spins (5 to 8 spins)
+        const extraSpins = 5 + Math.floor(Math.random() * 3); 
+        const totalRotation = distance + (extraSpins * 2 * Math.PI);
+
+        // Final Angle (Absolute)
+        const finalAngle = currentAngle + totalRotation;
+
+        // 4. Animation
+        const startTimestamp = performance.now();
+        const cubicBezier = (t) => (--t)*t*t+1; 
+
+        const animate = (timestamp) => {
+            const elapsed = (timestamp - startTimestamp) / 1000;
+            const progress = Math.min(elapsed / duration, 1);
+            const ease = cubicBezier(progress);
+
+            const currentRotation = currentAngle + totalRotation * ease;
+            
+            this.checkForTick(currentRotation, items, totalWeight);
+
+            this.angle = currentRotation;
+            this.renderer.draw(items, this.angle, State.settings.colors);
+
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                this.isSpinning = false;
+                // Force draw exactly at final angle
+                this.angle = finalAngle;
+                this.renderer.draw(items, this.angle, State.settings.colors);
+                if (this.onFinish) this.onFinish(items[targetItemIndex]);
+            }
+        };
+
+        requestAnimationFrame(animate);
+    }
+    
+    lastSliceIndex = -1;
+    checkForTick(angle, items, totalWeight) {
+        // Normalize angle
+        const normAngle = (2 * Math.PI - (angle % (2 * Math.PI))) % (2 * Math.PI);
+        
+        let currentWeight = 0;
+        let currentIndex = -1;
+        
+        for(let i=0; i<items.length; i++) {
+            if (normAngle >= ((currentWeight/totalWeight)*2*Math.PI) && 
+                normAngle < (((currentWeight+items[i].weight)/totalWeight)*2*Math.PI)) {
+                currentIndex = i;
+                break;
+            }
+            currentWeight += items[i].weight;
+        }
+
+        if (currentIndex !== -1 && currentIndex !== this.lastSliceIndex) {
+            this.sound.playTick();
+            this.lastSliceIndex = currentIndex;
+        }
+    }
+}
+
+/* --- 7. UI CONTROLLER --- */
+const UI = {
+    wheel: null,
+    engine: null,
+    sound: new SoundEngine(),
+
+    init() {
+        State.load();
+        
+        if (!State.settings.colors.length) {
+            State.settings.colors = Utils.generateColors(Math.max(State.items.length, 10));
+        }
+
+        this.applyTheme();
+        
+        this.wheel = new WheelRenderer('wheelCanvas');
+        this.engine = new WheelEngine(this.wheel, this.sound);
+        
+        this.bindEvents();
+        this.renderList();
+        this.updateWheel();
+    },
+
+    bindEvents() {
+        const spinAction = () => this.startSpin();
+        document.getElementById('spinBtnCenter').onclick = spinAction;
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') {
+                e.preventDefault();
+                spinAction();
+            }
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(btn.dataset.target).classList.add('active');
+            };
+        });
+
+        const ta = document.getElementById('itemsInput');
+        ta.value = State.itemsToText();
+        document.getElementById('btnUpdateFromText').onclick = () => {
+            State.items = State.parseInput(ta.value);
+            this.updateAll();
+            this.showToast('Đã cập nhật danh sách!');
+        };
+
+        document.getElementById('themeToggle').onclick = () => {
+            State.settings.darkMode = !State.settings.darkMode;
+            this.applyTheme();
+            State.saveAll();
+            this.updateWheel(); 
+        };
+        
+        document.getElementById('soundToggle').onclick = (e) => {
+            State.settings.sound = !State.settings.sound;
+            this.sound.enabled = State.settings.sound;
+            e.target.innerText = State.settings.sound ? '🔊' : '🔇';
+            State.saveAll();
+        };
+
+        document.getElementById('btnShuffle').onclick = () => {
+            State.items.sort(() => Math.random() - 0.5);
+            this.updateAll();
+        };
+        document.getElementById('btnSort').onclick = () => {
+            State.items.sort((a,b) => a.text.localeCompare(b.text));
+            this.updateAll();
+        };
+        document.getElementById('btnClear').onclick = () => {
+            if(confirm('Xóa tất cả mục?')) {
+                State.items = [];
+                this.updateAll();
+            }
+        };
+        document.getElementById('groupFilter').onchange = (e) => {
+            this.renderList(); 
+            this.updateWheel(); 
+        };
+        document.getElementById('searchItem').oninput = (e) => {
+            this.renderList(e.target.value);
+        };
+
+        document.getElementById('spinDuration').oninput = (e) => {
+            State.settings.duration = parseInt(e.target.value);
+            document.getElementById('spinDurationVal').innerText = e.target.value + 's';
+        };
+        document.getElementById('multiSpinCount').onchange = (e) => State.settings.multiSpin = parseInt(e.target.value);
+        document.getElementById('rngSeed').onchange = (e) => State.settings.seed = e.target.value;
+        document.getElementById('btnRandomSeed').onclick = () => {
+            const seed = Math.random().toString(36).substring(7);
+            document.getElementById('rngSeed').value = seed;
+            State.settings.seed = seed;
+        };
+        document.getElementById('btnRandomColors').onclick = () => {
+            State.settings.colors = Utils.generateColors(Math.max(State.items.length, 10));
+            this.updateWheel();
+        };
+
+        document.getElementById('btnCloseModal').onclick = () => document.getElementById('resultModal').classList.remove('open');
+        document.getElementById('btnRemoveWinner').onclick = () => {
+            const name = document.getElementById('winnerText').innerText;
+            State.items = State.items.filter(i => i.text !== name);
+            this.updateAll();
+            document.getElementById('resultModal').classList.remove('open');
+            this.showToast('Đã xóa ' + name);
+        };
+
+        document.getElementById('btnExportJSON').onclick = () => this.downloadFile('luckywheel_config.json', JSON.stringify(State));
+        document.getElementById('btnExportHistory').onclick = () => {
+            const csv = "Time,Result\n" + State.history.map(h => `${h.time},${h.text}`).join('\n');
+            this.downloadFile('history.csv', csv);
+        };
+        document.getElementById('fileImport').onchange = (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                try {
+                    if (file.name.endsWith('.json')) {
+                        const data = JSON.parse(evt.target.result);
+                        State.items = data.items || State.items;
+                        State.settings = data.settings || State.settings;
+                        State.history = data.history || State.history;
+                        this.updateAll();
+                        this.showToast('Import thành công!');
+                    } else {
+                        State.items = State.parseInput(evt.target.result);
+                        this.updateAll();
+                        this.showToast('Import danh sách thành công!');
+                    }
+                } catch(err) { alert('Lỗi file: ' + err); }
+            };
+            reader.readAsText(file);
+        };
+    },
+
+    applyTheme() {
+        document.documentElement.setAttribute('data-theme', State.settings.darkMode ? 'dark' : 'light');
+        document.getElementById('themeToggle').innerText = State.settings.darkMode ? '☀️' : '🌙';
+    },
+
+    updateAll() {
+        document.getElementById('itemsInput').value = State.itemsToText();
+        this.renderList();
+        this.updateWheel();
+        State.saveAll();
+    },
+
+    getActiveItems() {
+        const group = document.getElementById('groupFilter').value;
+        if (group === 'all') return State.items;
+        return State.items.filter(i => i.group === group);
+    },
+
+    updateWheel() {
+        const items = this.getActiveItems();
+        const groups = [...new Set(State.items.map(i => i.group).filter(Boolean))];
+        const sel = document.getElementById('groupFilter');
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="all">Tất cả nhóm</option>' + groups.map(g => `<option value="${g}">${g}</option>`).join('');
+        sel.value = currentVal;
+        
+        document.getElementById('totalItems').innerText = items.length;
+        document.getElementById('spinBtnCenter').disabled = items.length === 0;
+
+        if (State.settings.colors.length < items.length) {
+            State.settings.colors = Utils.generateColors(items.length);
+        }
+
+        this.wheel.draw(items, this.engine.angle, State.settings.colors);
+    },
+
+    renderList(filterText = '') {
+        const listEl = document.getElementById('visualList');
+        listEl.innerHTML = '';
+        const items = this.getActiveItems();
+        
+        items.forEach((item, index) => {
+            if (filterText && !item.text.toLowerCase().includes(filterText.toLowerCase())) return;
+
+            const div = document.createElement('div');
+            div.className = 'list-row';
+            div.innerHTML = `
+                <span class="weight-badge">${item.weight}</span>
+                <input type="text" value="${Utils.escapeHtml(item.text)}" onchange="UI.updateItem(${item.id}, 'text', this.value)">
+                <button class="btn btn-sm btn-outline btn-danger" onclick="UI.deleteItem(${item.id})">×</button>
+            `;
+            listEl.appendChild(div);
+        });
+        this.renderHistory();
+    },
+
+    updateItem(id, field, val) {
+        const item = State.items.find(i => i.id === id);
+        if (item) {
+            item[field] = val;
+            this.updateAll();
+        }
+    },
+    deleteItem(id) {
+        State.items = State.items.filter(i => i.id !== id);
+        this.updateAll();
+    },
+
+    async startSpin() {
+        const items = this.getActiveItems();
+        if (items.length === 0) return;
+
+        const count = State.settings.multiSpin;
+        
+        let rng = Math.random;
+        if (State.settings.seed) {
+            const seedVal = Utils.cyrb128(State.settings.seed + State.history.length); 
+            rng = Utils.seededRandom(seedVal);
+        }
+
+        for(let n=0; n<count; n++) {
+            const winner = Utils.weightedRandom(items, rng);
+            const winnerIndex = items.indexOf(winner);
+            
+            document.getElementById('spinBtnCenter').disabled = true;
+            
+            await new Promise(resolve => {
+                this.engine.spin(State.settings.duration, winnerIndex, items);
+                this.engine.onFinish = () => {
+                    this.handleWin(winner);
+                    resolve();
+                };
+            });
+            
+            if (n < count - 1) await new Promise(r => setTimeout(r, 2000));
+        }
+        document.getElementById('spinBtnCenter').disabled = false;
+    },
+
+    handleWin(item) {
+        this.sound.playWin();
+        Confetti.fire();
+
+        item.count = (item.count || 0) + 1;
+        State.history.unshift({ time: new Date().toLocaleString(), text: item.text });
+        if (State.history.length > 50) State.history.pop();
+        
+        State.saveAll();
+        this.renderHistory();
+
+        document.getElementById('winnerText').innerText = item.text;
+        document.getElementById('winnerSubtitle').innerText = item.group ? `Nhóm: ${item.group}` : '';
+        document.getElementById('resultModal').classList.add('open');
+    },
+
+    renderHistory() {
+        const ul = document.getElementById('historyList');
+        ul.innerHTML = State.history.map(h => 
+            `<li style="padding:5px; border-bottom:1px solid var(--border)">
+                <small style="color:var(--text-muted)">${h.time}</small> - <b>${Utils.escapeHtml(h.text)}</b>
+            </li>`
+        ).join('');
+        document.getElementById('btnClearHistory').onclick = () => {
+            State.history = [];
+            State.saveAll();
+            this.renderHistory();
+        }
+        this.renderStats();
+    },
+
+    renderStats() {
+        const container = document.getElementById('statsChartContainer');
+        container.innerHTML = '';
+        
+        const sorted = [...State.items].sort((a,b) => (b.count||0) - (a.count||0)).slice(0,5);
+        const max = sorted[0]?.count || 1;
+
+        sorted.forEach(item => {
+            if(!item.count) return;
+            const bar = document.createElement('div');
+            bar.style.cssText = `margin-bottom:5px; display:flex; align-items:center; font-size:0.8rem;`;
+            const width = (item.count / max) * 100;
+            bar.innerHTML = `
+                <div style="width:100px; text-align:right; padding-right:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.text}</div>
+                <div style="flex:1; background:var(--border); height:10px; border-radius:5px; overflow:hidden;">
+                    <div style="width:${width}%; background:var(--primary); height:100%;"></div>
+                </div>
+                <div style="width:30px; padding-left:5px;">${item.count}</div>
+            `;
+            container.appendChild(bar);
+        });
+    },
+
+    showToast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.innerText = msg;
+        document.getElementById('toastArea').appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+    },
+
+    downloadFile(filename, content) {
+        const element = document.createElement('a');
+        element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(content));
+        element.setAttribute('download', filename);
+        element.style.display = 'none';
+        document.body.appendChild(element);
+        element.click();
+        document.body.removeChild(element);
+    }
+};
+
+/* --- 8. CONFETTI EFFECT (Minimal) --- */
+const Confetti = {
+    fire() {
+        if(State.settings.reduceMotion) return;
+        const canvas = document.createElement('canvas');
+        canvas.style.position = 'fixed';
+        canvas.style.top = '0';
+        canvas.style.left = '0';
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.style.pointerEvents = 'none';
+        canvas.style.zIndex = '999';
+        document.body.appendChild(canvas);
+        
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const particles = [];
+        for(let i=0; i<150; i++) {
+            particles.push({
+                x: canvas.width/2, y: canvas.height/2,
+                vx: (Math.random()-0.5)*15, vy: (Math.random()-0.5)*15,
+                color: `hsl(${Math.random()*360}, 100%, 50%)`,
+                life: 100 + Math.random()*50
+            });
+        }
+
+        function update() {
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            let active = false;
+            particles.forEach(p => {
+                if(p.life > 0) {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.2; 
+                    p.life--;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x, p.y, 8, 8);
+                    active = true;
+                }
+            });
+            if(active) requestAnimationFrame(update);
+            else canvas.remove();
+        }
+        requestAnimationFrame(update);
+    }
+};
+
+window.onload = () => UI.init();
+
+</script>
+</body>
+</html>
